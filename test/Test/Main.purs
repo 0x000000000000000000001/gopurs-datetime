@@ -14,7 +14,7 @@ import Data.Interval as Interval
 import Data.Interval.Duration.Iso as IsoDuration
 import Data.Maybe (Maybe(..), fromJust)
 import Data.Newtype (over, unwrap)
-import Data.Number (floor)
+import Data.Number (floor, infinity, nan)
 import Data.Time as Time
 import Data.Time.Duration as Duration
 import Data.Tuple (Tuple(..), snd)
@@ -200,6 +200,78 @@ main = do
   assert $ Instant.diff i5 i3 == Duration.Days 29.0
   assert $ Instant.diff i1 i3 == Duration.Days (-31.0)
   assert $ Instant.diff i4 i1 == Duration.fromDuration (Duration.Days 31.0) <> Duration.fromDuration (Duration.Minutes 40.0)
+
+  log "Check canonicalDate normalization, exactDate, and low/negative years"
+  do
+    let d2016Feb31 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.February <*> toEnum 31
+    let d2016Mar02 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.March <*> toEnum 2
+    assert $ d2016Feb31 == d2016Mar02
+    assert $ (join $ Date.exactDate <$> toEnum 2016 <*> pure Date.February <*> toEnum 31) == Nothing
+
+    let d2015Feb29 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2015 <*> pure Date.February <*> toEnum 29
+    let d2015Mar01 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2015 <*> pure Date.March <*> toEnum 1
+    assert $ d2015Feb29 == d2015Mar01
+    assert $ (join $ Date.exactDate <$> toEnum 2015 <*> pure Date.February <*> toEnum 29) == Nothing
+
+    let dYear50 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 50 <*> pure Date.May <*> toEnum 15
+    assert $ Just (Date.year dYear50) == toEnum 50
+    assert $ Date.month dYear50 == Date.May
+    assert $ Just (Date.day dYear50) == toEnum 15
+
+    let dYear0 = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 0 <*> pure Date.January <*> toEnum 1
+    assert $ Just (Date.year dYear0) == toEnum 0
+
+    let dYearNeg = unsafePartial fromJust $ Date.canonicalDate <$> toEnum (-100) <*> pure Date.March <*> toEnum 15
+    assert $ Just (Date.year dYearNeg) == toEnum (-100)
+
+    let dLeapDay = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.February <*> toEnum 29
+    assert $ Date.weekday dLeapDay == Date.Monday
+
+    let dUnixEpoch = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 1970 <*> pure Date.January <*> toEnum 1
+    assert $ Date.weekday dUnixEpoch == Date.Thursday
+    assert $ Date.diff d1 d1 == Duration.Days 0.0
+    assert $ Date.diff d1 d2 == Duration.Days (-31.0)
+
+  log "Check DateTime.adjust boundaries, leap years, negative and non-finite offsets"
+  do
+    let dLeapBefore = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.February <*> toEnum 28
+    let dLeapOn = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.February <*> toEnum 29
+    let dLeapAfter = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2016 <*> pure Date.March <*> toEnum 1
+    let dtLeapBefore = DateTime.DateTime dLeapBefore bottom
+    assert $ DateTime.adjust (Duration.Hours 24.0) dtLeapBefore == Just (DateTime.DateTime dLeapOn bottom)
+    assert $ DateTime.adjust (Duration.Hours 48.0) dtLeapBefore == Just (DateTime.DateTime dLeapAfter bottom)
+    assert $ DateTime.adjust (Duration.Hours (-24.0)) (DateTime.DateTime dLeapAfter bottom) == Just (DateTime.DateTime dLeapOn bottom)
+    let dPrevYearEnd = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 2015 <*> pure Date.December <*> toEnum 31
+    assert $ DateTime.adjust (Duration.Milliseconds (-1.0)) (DateTime.DateTime d1 bottom) == Just (DateTime.DateTime dPrevYearEnd top)
+    assert $ DateTime.adjust (Duration.Milliseconds 0.0) dt1 == Just dt1
+    assert $ DateTime.adjust (Duration.Milliseconds 1.0) top == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds (-1.0)) bottom == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds nan) dt1 == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds infinity) dt1 == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds (-infinity)) dt1 == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds 1.0e20) dt1 == Nothing
+    assert $ DateTime.adjust (Duration.Milliseconds (-1.0e20)) dt1 == Nothing
+
+  log "Check Instant bounds, fromDate, negative Unix timestamps, and year 50"
+  do
+    let dPreEpoch = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 1969 <*> pure Date.December <*> toEnum 31
+    let tLastMs = unsafePartial fromJust $ Time.Time <$> toEnum 23 <*> toEnum 59 <*> toEnum 59 <*> toEnum 999
+    let dtPreEpoch = DateTime.DateTime dPreEpoch tLastMs
+    let instPreEpoch = Instant.fromDateTime dtPreEpoch
+    assert $ Instant.unInstant instPreEpoch == Duration.Milliseconds (-1.0)
+    assert $ Instant.toDateTime instPreEpoch == dtPreEpoch
+
+    let dUnixEpoch = unsafePartial fromJust $ Date.canonicalDate <$> toEnum 1970 <*> pure Date.January <*> toEnum 1
+    assert $ Instant.unInstant (Instant.fromDate dUnixEpoch) == Duration.Milliseconds 0.0
+
+    let dtYear50 = DateTime.DateTime (unsafePartial fromJust $ Date.canonicalDate <$> toEnum 50 <*> pure Date.May <*> toEnum 15) t1
+    assert $ Instant.toDateTime (Instant.fromDateTime dtYear50) == dtYear50
+
+    assert $ Instant.instant (Duration.Milliseconds (-8639977881600000.0)) == Just bottom
+    assert $ Instant.instant (Duration.Milliseconds (-8639977881600001.0)) == Nothing
+    assert $ Instant.instant (Duration.Milliseconds 8639977881599999.0) == Just top
+    assert $ Instant.instant (Duration.Milliseconds 8639977881600000.0) == Nothing
+    assert $ Instant.instant (Duration.Milliseconds nan) == Nothing
 
   log "All tests done"
 

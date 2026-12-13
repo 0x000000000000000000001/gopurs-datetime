@@ -1,1 +1,64 @@
-spago.go.yaml
+package:
+  name: datetime
+  dependencies:
+    - bifunctors
+    - control
+    - either
+    - enums
+    - foldable-traversable
+    - functions
+    - gen
+    - integers
+    - lists
+    - maybe
+    - newtype
+    - numbers
+    - ordered-collections
+    - partial
+    - prelude
+    - tuples
+
+  test:
+    main: Test.Main
+    dependencies:
+      - arrays
+      - assert
+      - console
+      - effect
+
+workspace:
+  packageSet:
+    registry: 77.10.1
+  extraPackages:
+    arrays:
+      path: "../gopurs-arrays"
+    assert:
+      path: "../gopurs-assert"
+    console:
+      path: "../gopurs-console"
+    effect:
+      path: "../gopurs-effect"
+    enums:
+      path: "../gopurs-enums"
+    foldable-traversable:
+      path: "../gopurs-foldable-traversable"
+    functions:
+      path: "../gopurs-functions"
+    integers:
+      path: "../gopurs-integers"
+    lazy:
+      path: "../gopurs-lazy"
+    numbers:
+      path: "../gopurs-numbers"
+    ordered-collections:
+      path: "../gopurs-ordered-collections"
+    partial:
+      path: "../gopurs-partial"
+    prelude:
+      path: "../gopurs-prelude"
+    st:
+      path: "../gopurs-st"
+    unfoldable:
+      path: "../gopurs-unfoldable"
+    unsafe-coerce:
+      path: "../gopurs-unsafe-coerce"

@@ -1,20 +1,16 @@
-
+package instant
 
 import (
+	"math"
 	"time"
 )
 
-func createDateTime(y, m, d, h, mi, s, ms int) time.Time {
-	return time.Date(y, time.Month(m+1), d, h, mi, s, ms*1000000, time.UTC)
-}
-
-func FromDateTimeImpl(y int, mo int, d int, h int, mi int, s int, ms int) float64 {
-	dt := createDateTime(y, mo-1, d, h, mi, s, ms)
+func FromDateTimeImpl(y, mo, d, h, mi, s, ms int64) float64 {
+	dt := time.Date(int(y), time.Month(mo), int(d), int(h), int(mi), int(s), int(ms)*1_000_000, time.UTC)
 	return float64(dt.UnixMilli())
 }
 
-func ToDateTimeImpl(ctor func(int) func(int) func(int) func(int) func(int) func(int) func(int) interface{}, instant float64) interface{} {
-	dt := time.UnixMilli(int64(instant)).UTC()
-	
-	return ctor(dt.Year())(int(dt.Month()))(dt.Day())(dt.Hour())(dt.Minute())(dt.Second())(dt.Nanosecond() / 1000000)
+func ToDateTimeImpl(ctor func(int64) func(int64) func(int64) func(int64) func(int64) func(int64) func(int64) any, instant float64) any {
+	dt := time.UnixMilli(int64(math.Trunc(instant))).UTC()
+	return ctor(int64(dt.Year()))(int64(dt.Month()))(int64(dt.Day()))(int64(dt.Hour()))(int64(dt.Minute()))(int64(dt.Second()))(int64(dt.Nanosecond() / 1_000_000))
 }

@@ -92,8 +92,8 @@ toRecord (DateTime d t) =
 foreign import calcDiff :: Fn2 DateRec DateRec Milliseconds
 
 foreign import adjustImpl
-  :: (forall a. a -> Maybe a)
-  -> (forall a. Maybe a)
+  :: (DateRec -> Maybe DateRec)
+  -> Maybe DateRec
   -> Milliseconds
   -> DateRec
   -> Maybe DateRec
